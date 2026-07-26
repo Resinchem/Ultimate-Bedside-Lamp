@@ -1,4 +1,4 @@
-// v0.38
+// v0.39
 // Literal strings
 const char *onboard = R"literal(
   <!-- ========================
@@ -1797,6 +1797,24 @@ const char *updateFirmware = R"literal(
               prg.style.width = w;
             }
             if(w == '100%') prg.style.backgroundColor = 'black';
+        });
+        req.addEventListener('load', ()=>{
+          if (req.status == 200 && req.responseText.trim() === "OK") {
+            prg.innerHTML = "Success! Rebooting...";
+            prg.style.backgroundColor = 'green';
+            prg.style.width = '100%';
+            // Redirects browser back to home page after 10 seconds
+            setTimeout(()=>{ location.href = './'; }, 10000); 
+          } else {
+            prg.innerHTML = "Update Failed! Aborted by controller.";
+            prg.style.backgroundColor = 'red';
+            prg.style.width = '100%';
+          }
+        });
+        req.addEventListener('error', ()=>{
+          prg.innerHTML = "Network connection lost during transfer!";
+          prg.style.backgroundColor = 'red';
+          prg.style.width = '100%';
         });
         req.send(data);
       });

@@ -1,4 +1,4 @@
-// v0.53
+// v0.54
 // Literal strings
 const char *onboard = R"literal(
   <!-- ========================
@@ -693,20 +693,24 @@ const char *displaypage = R"literal(
           <th>Ambient Light %</th>
           <th>&emsp;&emsp;&emsp;</th>
           <th>Display Brightness</th>
-          <th>&emsp;</th>
+          <th>&emsp;&emsp;</th>
+          <th>Clock Color</th>
         </tr><tr>
           <td><font color="ffff00"><b>Bright</b></font></td>
           <td>&nbsp;</td>
           <td>&nbsp;</td>
           <td><input type="range" id="dimbright5" name="dimbright5" min="0" max="100" step="1" value="50" 
                title="Display brightness when light level above top ambient percentage" onchange="updateDispPcts()" disabled></td>
-          <td>&emsp;<span id="brightpct5">&nbsp</span>
+          <td>&emsp;<span id="brightpct5">&nbsp</span></td>
+          <td>&emsp;&emsp;<input type="color" id="dimcolor5" name="dimcolor5" title="Clock color for this level"
+            style="width: 120px;" value="#ffffff"/></td>
         </tr><tr>  
           <td>&nbsp;</td>
           <td style="text-align: center;"><input type="number" id="amblevel4" name="amblevel4" min="0" max="100" step="1" 
             title="Brightest light level for auto-dimming" value="0" style="width: 40px;" disabled>%</td>
           <td>&nbsp;</td>
           <td>&nbsp;</td>
+          <td>&nbsp</td>
           <td>&nbsp</td>
         </tr><tr>
           <td>&nbsp;</td>
@@ -715,10 +719,13 @@ const char *displaypage = R"literal(
           <td><input type="range" id="dimbright4" name="dimbright4" min="0" max="100" step="1" value="50" 
                title="Display brightness when light level between top two ambient values" onchange="updateDispPcts()" disabled></td>
           <td>&emsp;<span id="brightpct4">&nbsp</span>
+          <td>&emsp;&emsp;<input type="color" id="dimcolor4" name="dimcolor4" title="Clock color for this level"
+            style="width: 120px;" value="#ffffff"/></td>
         </tr><tr>  
           <td>&nbsp;</td>
           <td style="text-align: center;"><input type="number" id="amblevel3" name="amblevel3" min="0" max="100" step="1" 
               title="Second highest light level for auto-dimming" value="0" style="width: 40px;" disabled>%</td>
+          <td>&nbsp;</td>
           <td>&nbsp;</td>
           <td>&nbsp;</td>
           <td>&nbsp;</td>
@@ -729,13 +736,16 @@ const char *displaypage = R"literal(
           <td><input type="range" id="dimbright3" name="dimbright3" min="0" max="100" step="1" value="50" 
             title="Display brightness when light level between middle two ambient values" onchange="updateDispPcts()" disabled></td>
           <td>&emsp;<span id="brightpct3">&nbsp</span>
+          <td>&emsp;&emsp;<input type="color" id="dimcolor3" name="dimcolor3" title="Clock color for this level"
+            style="width: 120px;" value="#ffffff"/></td>
         </tr><tr>  
           <td>&nbsp;</td>
           <td style="text-align: center;"><input type="number" id="amblevel2" name="amblevel2" min="0" max="100" step="1" 
             title="Third highest light level for auto-dimming" value="0" style="width: 40px;" disabled>%</td>
           <td>&nbsp;</td>
           <td>&nbsp;</td>
-          <td>&nbsp</td>
+          <td>&nbsp;</td>
+          <td>&nbsp;</td>
         </tr><tr>
           <td>&nbsp;</td>
           <td>&nbsp;</td>
@@ -743,10 +753,13 @@ const char *displaypage = R"literal(
           <td><input type="range" id="dimbright2" name="dimbright2" min="0" max="100" step="1" value="50" 
                title="Display brightness when light level between bottom two ambient values" onchange="updateDispPcts()" disabled></td>
           <td>&emsp;<span id="brightpct2">&nbsp</span>
+          <td>&emsp;&emsp;<input type="color" id="dimcolor2" name="dimcolor2" title="Clock color for this level"
+            style="width: 120px;" value="#ffffff"/></td>
         </tr><tr>  
           <td>&nbsp;</td>
           <td style="text-align: center;"><input type="number" id="amblevel1" name="amblevel1" min="0" max="100" step="1" 
             title="Lowest light level for auto-dimming" value="0" style="width: 40px;" disabled>%</td>
+          <td>&nbsp;</td>
           <td>&nbsp;</td>
           <td>&nbsp;</td>
           <td>&nbsp;</td>
@@ -757,6 +770,8 @@ const char *displaypage = R"literal(
           <td><input type="range" id="dimbright1" name="dimbright1" min="0" max="100" step="1" value="50" 
                title="Minimum display brightness when light level below bottom ambient level" onchange="updateDispPcts()" disabled></td>
           <td>&emsp;<span id="brightpct1">&nbsp</span>
+          <td>&emsp;&emsp;<input type="color" id="dimcolor1" name="dimcolor1" title="Clock color for this level"
+            style="width: 120px;" value="#ffffff"/></td>
         </tr>
       </table><br>
       <button type="button" id="dimtestbtn" name="dimtestbtn" title="Show calibration page"
@@ -814,6 +829,11 @@ const char *displaypage = R"literal(
               const db_3_pct = document.getElementById("brightpct3");
               const db_4_pct = document.getElementById("brightpct4");
               const db_5_pct = document.getElementById("brightpct5");
+              const dc_1 = document.getElementById("dimcolor1");
+              const dc_2 = document.getElementById("dimcolor2");
+              const dc_3 = document.getElementById("dimcolor3");
+              const dc_4 = document.getElementById("dimcolor4");
+              const dc_5 = document.getElementById("dimcolor5");
               debounce.value = data.dim_debounce;
               al_1.value = data.amb_level_1;
               al_2.value = data.amb_level_2;
@@ -829,6 +849,12 @@ const char *displaypage = R"literal(
               db_3_pct.textContent = db_3.value + "%";
               db_4_pct.textContent = db_4.value + "%";
               db_5_pct.textContent = db_5.value + "%";
+              dc_1.value = data.dim_color_1;
+              dc_2.value = data.dim_color_2;
+              dc_3.value = data.dim_color_3;
+              dc_4.value = data.dim_color_4;
+              dc_5.value = data.dim_color_5;
+
               if (enableDim) {
                 document.getElementById("chkdim").checked = true;
                 document.getElementById("dimactive").value = "1";
@@ -842,6 +868,11 @@ const char *displaypage = R"literal(
                 db_3.disabled = false;
                 db_4.disabled = false;
                 db_5.disabled = false;
+                dc_1.disabled = false;
+                dc_2.disabled = false;
+                dc_3.disabled = false;
+                dc_4.disabled = false;
+                dc_5.disabled = false;
               } else {
                 document.getElementById("chkdim").checked = false;
                 document.getElementById("dimactive").value = "0";
@@ -855,6 +886,11 @@ const char *displaypage = R"literal(
                 db_3.disabled = true;
                 db_4.disabled = true;
                 db_5.disabled = true;
+                dc_1.disabled = true;
+                dc_2.disabled = true;
+                dc_3.disabled = true;
+                dc_4.disabled = true;
+                dc_5.disabled = true;
               }
             }
             if (testRunning) {
@@ -926,6 +962,11 @@ const char *displaypage = R"literal(
         const db_3 = document.getElementById("dimbright3");
         const db_4 = document.getElementById("dimbright4");
         const db_5 = document.getElementById("dimbright5");
+        const dc_1 = document.getElementById("dimcolor1");
+        const dc_2 = document.getElementById("dimcolor2");
+        const dc_3 = document.getElementById("dimcolor3");
+        const dc_4 = document.getElementById("dimcolor4");
+        const dc_5 = document.getElementById("dimcolor5");
         const btnTestDim = document.getElementById("dimtestbtn");
         const btnResetDim = document.getElementById("dimresetbtn");
         const btnSaveDim = document.getElementById("dimsavebtn");
@@ -948,6 +989,11 @@ const char *displaypage = R"literal(
           db_3.disabled = !enable;
           db_4.disabled = !enable;
           db_5.disabled = !enable;
+          dc_1.disabled = !enable;
+          dc_2.disabled = !enable;
+          dc_3.disabled = !enable;
+          dc_4.disabled = !enable;
+          dc_5.disabled = !enable;
         } else {
           debounce.disabled = true;
           al_1.disabled = true;
@@ -959,6 +1005,11 @@ const char *displaypage = R"literal(
           db_3.disabled = true;
           db_4.disabled = true;
           db_5.disabled = true;
+          dc_1.disabled = true;
+          dc_2.disabled = true;
+          dc_3.disabled = true;
+          dc_4.disabled = true;
+          dc_5.disabled = true;
         }
         btnTestDim.disabled = !enable;
         btnResetDim.disabled = !enable;
@@ -976,6 +1027,11 @@ const char *displaypage = R"literal(
         document.getElementById("dimbright3").disabled = false;
         document.getElementById("dimbright4").disabled = false;
         document.getElementById("dimbright5").disabled = false;
+        document.getElementById("dimcolor1").disabled = false;
+        document.getElementById("dimcolor2").disabled = false;
+        document.getElementById("dimcolor3").disabled = false;
+        document.getElementById("dimcolor4").disabled = false;
+        document.getElementById("dimcolor5").disabled = false;
       }
       function toggleDimControls() {
         const chkdim = document.getElementById("chkdim");
@@ -990,6 +1046,11 @@ const char *displaypage = R"literal(
         const db_3 = document.getElementById("dimbright3");
         const db_4 = document.getElementById("dimbright4");
         const db_5 = document.getElementById("dimbright5");
+        const dc_1 = document.getElementById("dimcolor1");
+        const dc_2 = document.getElementById("dimcolor2");
+        const dc_3 = document.getElementById("dimcolor3");
+        const dc_4 = document.getElementById("dimcolor4");
+        const dc_5 = document.getElementById("dimcolor5");
         if (chkdim.checked) {
           debounce.disabled = false;
           al_1.disabled = false;
@@ -1001,6 +1062,11 @@ const char *displaypage = R"literal(
           db_3.disabled = false;
           db_4.disabled = false;
           db_5.disabled = false;
+          dc_1.disabled = false;
+          dc_2.disabled = false;
+          dc_3.disabled = false;
+          dc_4.disabled = false;
+          dc_5.disabled = false;
           txtDim.value = "1";
         } else {
           debounce.disabled = true;
@@ -1013,6 +1079,11 @@ const char *displaypage = R"literal(
           db_3.disabled = true;
           db_4.disabled = true;
           db_5.disabled = true;
+          dc_1.disabled = true;
+          dc_2.disabled = true;
+          dc_3.disabled = true;
+          dc_4.disabled = true;
+          dc_5.disabled = true;
           txtDim.value = "0";
         }
       }
@@ -2456,8 +2527,29 @@ const char *updateFirmware = R"literal(
             }
             if(w == '100%') prg.style.backgroundColor = 'black';
         });
+
+        req.addEventListener('load', ()=>{
+          if (req.status == 200 && req.responseText.trim() === "OK") {
+            prg.innerHTML = "Success! Rebooting...";
+            prg.style.backgroundColor = 'green';
+            prg.style.width = '100%';
+            // Redirects browser back to home page after 10 seconds
+            setTimeout(()=>{ location.href = './'; }, 10000); 
+          } else {
+            prg.innerHTML = "Update Failed! Aborted by controller.";
+            prg.style.backgroundColor = 'red';
+            prg.style.width = '100%';
+          }
+        });
+        req.addEventListener('error', ()=>{
+          prg.innerHTML = "Network connection lost during transfer!";
+          prg.style.backgroundColor = 'red';
+          prg.style.width = '100%';
+        });
+
         req.send(data);
       });
+
     </script>
 )literal";
 
@@ -2512,14 +2604,14 @@ const char *configpage = R"literal(
     <h3 style="text-decoration: underline;">Main Config File</h3>
     The following is the main JSON configuration file loaded <b><u>at last boot</u></b>.<br>
     It does <i>not</i> list current settings or any default settings changed but not yet saved.<br>
-    <textarea id="filedump" rows="60" cols="50">*CONFIGJSON*</textarea><br>
+    <textarea id="filedump" rows="63" cols="50">*CONFIGJSON*</textarea><br>
     <h3 style="text-decoration: underline;">Alarm File</h3>
     These are the current raw alarm settings, saved in the /alarm.bin file.<br>
     System time captured at load is not part of the file, but is included for reference.<br>
-    <textarea id="alarmdump" rows="40" cols="50">*CONFIGALARM*</textarea><br>
+    <textarea id="alarmdump" rows="42" cols="50">*CONFIGALARM*</textarea><br>
     <h3 style="text-decoration: underline;">Sound Library</h3>
     Current Sound Library Config<br>
-    <textarea id="sounddump" rows="40" cols="50">*CONFIGSOUND*</textarea><br>
+    <textarea id="sounddump" rows="45" cols="50">*CONFIGSOUND*</textarea><br>
 )literal";
 
 const char *reset = R"literal(

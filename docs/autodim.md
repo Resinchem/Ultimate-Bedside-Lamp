@@ -14,7 +14,7 @@ nav_order: 3
   <img src="images/autodim_01.jpg" alt="Auto-Dimming Overview">
 </p>
 
-The display can be configured to automatically adjust its brightness based on the measured ambient light in the room. Unlike many retail clocks with fixed dimming, this system allows you to define a custom curve by specifying exact ambient light percentages and their corresponding display brightness levels.
+The display can be configured to automatically adjust its brightness and clock color based on the measured ambient light in the room. Unlike many retail clocks with fixed dimming, this system allows you to define a custom curve by specifying exact ambient light percentages and their corresponding display brightness levels.
 
 <p align="center">
   <img src="images/autodim_01b.jpg" alt="Dimmed Display Example">
@@ -39,15 +39,18 @@ These options define the **DEFAULT** values loaded at boot. You can temporarily 
 ### Ambient Light and Brightness Logic
 The system uses a tiered logic to determine brightness. You can specify up to four ambient light thresholds and five brightness levels. 
 
+Each brightness level can also have a different clock display color.  This can be advantageous because some colors, like a dark blue, are inheritently dimmer than a color like white at the same brightness value.  If you don't wish to have the color change with brightness level, simply set all color values to match the default clock color.
+
 > **💡 Understanding the Curve**<br>The system evaluates the room brightness from **Highest to Lowest**:
-> * If the light is **above** your top threshold (e.g., 50%), the highest brightness (e.g., 94%) is used.
-> * If the light falls **between** two thresholds, the lower corresponding brightness is applied.
-> * If the light is **below** your minimum threshold (e.g., 5%), the lowest defined brightness is used.
+> * If the light is **above** your top threshold (e.g., 85%), the highest brightness and color (e.g., 83% White) are used.
+> * If the light falls **between** two thresholds, the lower corresponding brightness and color are applied.
+> * If the light is **below** your minimum threshold (e.g., 10%), the lowest defined brightness and color are used (e.g. 4% Blue).
 {: .note }
 
 <p align="center">
   <img src="images/autodim_04.jpg" alt="Brightness Logic Table">
 </p>
+<i>Note: If auto-dimming is disabled, the clock color will revert back to the default clock color setting.</i>
 
 ---
 

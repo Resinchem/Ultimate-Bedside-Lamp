@@ -1,7 +1,7 @@
 /* =================================================================
  * Bedside Lamp: Ultimate bedside dual-lamp and clock
  * July, 2026
- * Version 0.38
+ * Version 0.39
  * Copyright ResinChemTech - released under the GPL-3.0 license
  * ================================================================= */
 #include <WiFi.h>               //Core WiFi services
@@ -21,7 +21,7 @@
 #include <PubSubClient.h>       //https://github.com/knolleary/pubsubclient  Provides MQTT functions (v2.8)
 #include "html.h"               //html code for the web settings pages
 
-#define VERSION "v0.38"
+#define VERSION "v0.39"
 #define APPNAME "BEDSIDE LAMP"
 #define WIFIMODE 2                                    // 0 = Only Soft Access Point, 1 = Only connect to local WiFi network with UN/PW, 2 = Both (both needed for onboarding)
 #define SERIAL_DEBUG 0                                // 0 = Disable (must be disabled if using RX/TX pins), 1 = enable
@@ -343,6 +343,8 @@ void webRestartPage();
 void webRestartAllPage();
 void webResetPage();
 void webFirmwareUpdate();
+void handleWebUpdate();
+void handleWebUpdateEnd();
 void webConfigDump();
 //API Related Functions
 void handleAPI();
@@ -1670,6 +1672,7 @@ void setupWebHandlers() {
   server.on("/restartall", webRestartAllPage);
   server.on("/reset", webResetPage);
   server.on("/firmwareupdate", webFirmwareUpdate);
+  server.on("/update", HTTP_POST, []() { handleWebUpdateEnd(); }, []() { handleWebUpdate(); });
   server.on("/configdump", webConfigDump);
   server.on("/lights", webLightsPage);
   server.on("/jsonlights", webLightsPageJson);
@@ -2559,6 +2562,35 @@ void webFirmwareUpdate() {
   server.sendContent("");
 }
 
+void handleWebUpdate() {
+  size_t fsize = UPDATE_SIZE_UNKNOWN;
+  if (server.hasArg("size")) {
+    size_t parsedSize = server.arg("size").toInt();
+    if (parsedSize > 0) {
+      fsize = parsedSize;
+    }
+  }
+  HTTPUpload &upload = server.upload();
+  if (upload.status == UPLOAD_FILE_START) {
+    Update.begin(fsize, U_FLASH);
+  } else if (upload.status == UPLOAD_FILE_WRITE) {
+    Update.write(upload.buf, upload.currentSize);
+  } else if (upload.status == UPLOAD_FILE_END) {
+    Update.end(true);
+  }
+}
+
+void handleWebUpdateEnd() {
+  server.sendHeader("Connection", "close");
+  if (Update.hasError()) {
+    server.send(200, "text/plain", "FAIL");
+  } else {
+    // FIX: Send plain text "OK" so the background AJAX listener can intercept it cleanly
+    server.send(200, "text/plain", "OK");
+    delay(1000); // Give the ESP32 chip a moment to flush the response bytes out before shutting down
+    ESP.restart();
+  }
+}
 /* --------------------------------
     Config dump Page and Functions
    -------------------------------- */

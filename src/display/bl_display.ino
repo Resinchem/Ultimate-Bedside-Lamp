@@ -1,7 +1,7 @@
 /* =================================================================
  * Bedside Lamp: CYD Touch Display
  * July, 2026
- * Version 0.53
+ * Version 0.54
  * Copyright ResinChemTech - released under the GPL-3.0 license
  * ================================================================= */
 
@@ -32,7 +32,7 @@
 #include "html.h"                 //html code for the web settings pages
 #include "icons20pt7b.h"          //Custom icon font for top of display
  
-#define VERSION "v0.53"
+#define VERSION "v0.54"
 #define APPNAME "LAMP DISPLAY"
 #define WIFIMODE 2                // 0 = Only Soft Access Point, 1 = Only connect to local WiFi network with UN/PW, 2 = Both (both needed for onboarding)
 #define SERIAL_DEBUG 0            // 0 = Disable (must be disabled if using RX/TX pins), 1 = enable
@@ -154,6 +154,11 @@ byte dimBrightness_2 = 75;
 byte dimBrightness_3 = 125;
 byte dimBrightness_4 = 175;
 byte dimBrightness_5 = 225;
+uint16_t dimColor_1 = 0xFFFF;
+uint16_t dimColor_2 = 0xFFFF;
+uint16_t dimColor_3 = 0xFFFF;
+uint16_t dimColor_4 = 0xFFFF;
+uint16_t dimColor_5 = 0xFFFF;
 uint32_t dimLastCheckMillis = 0;
 byte activeThresholdMin = 0;
 byte activeThresholdMax = 0;
@@ -692,6 +697,8 @@ String forwardAPIRequest(String targetIP);
 //Controller Commands
 void webRestartPage();
 void webFirmwareUpdate();
+void handleWebUpdate();
+void handleWebUpdateEnd();
 void handleOTAUpdate();
 void webConfigDump();
 void webResetPage();
@@ -1087,7 +1094,7 @@ void loop() {
         //Check and adjust brightness if current value overridden - only check once per second
         if ((curMillis - dimLastCheckMillis) > 1000) {
           if (overrideBrightness) {
-            //Do not override brightness is alarm is actively sounding
+            //Do not override brightness if alarm is actively sounding
             if (((currentAlarmState == ALARM_IDLE) || (currentAlarmState == ALARM_SNOOZING)) && (curMillis - overrideTimer >= 5000)) {  //Brighten for 5 seconds on override (main page touch)
               overrideBrightness = false;
               setBrightness(holdBrightness);
@@ -1354,6 +1361,11 @@ void readConfigFile() {
           dimBrightness_3 = json["dim_bright_3"] | 125;
           dimBrightness_4 = json["dim_bright_4"] | 175;
           dimBrightness_5 = json["dim_bright_5"] | 225;
+          dimColor_1 = json["dim_color_1"] | 0xFFFF;
+          dimColor_2 = json["dim_color_2"] | 0xFFFF;
+          dimColor_3 = json["dim_color_3"] | 0xFFFF;
+          dimColor_4 = json["dim_color_4"] | 0xFFFF;
+          dimColor_5 = json["dim_color_5"] | 0xFFFF;
           //Clock & Time
           defaultClockStyle = json["clock_style"] | 0;
           defaultClockFont = json["clock_font"] | 8;
@@ -1484,6 +1496,11 @@ void writeConfigFile(bool restart_ESP) {
     doc["dim_bright_3"] = dimBrightness_3;
     doc["dim_bright_4"] = dimBrightness_4;
     doc["dim_bright_5"] = dimBrightness_5;
+    doc["dim_color_1"] = dimColor_1;
+    doc["dim_color_2"] = dimColor_2;
+    doc["dim_color_3"] = dimColor_3;
+    doc["dim_color_4"] = dimColor_4;
+    doc["dim_color_5"] = dimColor_5;
     //Clock & Time
     doc["clock_style"] = defaultClockStyle;
     doc["clock_size"] = defaultClockSize;
@@ -1571,12 +1588,45 @@ String getCurrentConfig() {
         JsonDocument json;
         auto deserializeError = deserializeJson(json, buf.get());
         if (!deserializeError) {   
+          //Handle color conversions
+          uint16_t colorInt = 0;
+          char hexBuf[8];
+          String hybridOutput = "";
           if (json.containsKey("clock_color")) {
-            uint16_t colorInt = json["clock_color"];
-            char hexBuf[8];
+            colorInt = json["clock_color"];
             tftColorToHex(colorInt, hexBuf);
-            String hybridOutput = String(colorInt) + " (" + String(hexBuf) +")";
+            hybridOutput = String(colorInt) + " (" + String(hexBuf) +")";
             json["clock_color"] = hybridOutput;
+          }
+          if (json.containsKey("dim_color_1")) {
+            colorInt = json["dim_color_1"];
+            tftColorToHex(colorInt, hexBuf);
+            hybridOutput = String(colorInt) + " (" + String(hexBuf) +")";
+            json["dim_color_1"] = hybridOutput;
+          }     
+          if (json.containsKey("dim_color_2")) {
+            colorInt = json["dim_color_2"];
+            tftColorToHex(colorInt, hexBuf);
+            hybridOutput = String(colorInt) + " (" + String(hexBuf) +")";
+            json["dim_color_2"] = hybridOutput;
+          }     
+          if (json.containsKey("dim_color_3")) {
+            colorInt = json["dim_color_3"];
+            tftColorToHex(colorInt, hexBuf);
+            hybridOutput = String(colorInt) + " (" + String(hexBuf) +")";
+            json["dim_color_3"] = hybridOutput;
+          }     
+          if (json.containsKey("dim_color_4")) {
+            colorInt = json["dim_color_4"];
+            tftColorToHex(colorInt, hexBuf);
+            hybridOutput = String(colorInt) + " (" + String(hexBuf) +")";
+            json["dim_color_4"] = hybridOutput;
+          }     
+          if (json.containsKey("dim_color_5")) {
+            colorInt = json["dim_color_5"];
+            tftColorToHex(colorInt, hexBuf);
+            hybridOutput = String(colorInt) + " (" + String(hexBuf) +")";
+            json["dim_color_5"] = hybridOutput;
           }     
           serializeJsonPretty(json, fileContents);
         } else {
@@ -2545,22 +2595,44 @@ void applyDimLevel() {
   if (changeBrightness) {
     //Set to new brightness and set new thresholds
     if (curAmbientLevel < ambLightLevel_1) {
+      if (activeClockColor != dimColor_1) {
+        //Only refresh if color changed to avoid unnecessary flashing on display
+        activeClockColor = dimColor_1;
+        initSync = true;              //force clock redraw with new color
+      }
       setBrightness(dimBrightness_1);
       activeThresholdMin = 0;
       activeThresholdMax = ambLightLevel_1;
     } else if ((curAmbientLevel >= ambLightLevel_1) && (curAmbientLevel < ambLightLevel_2)) {
+      if (activeClockColor != dimColor_2) {
+        activeClockColor = dimColor_2;
+        initSync = true;
+      }
       setBrightness(dimBrightness_2);
       activeThresholdMin = ambLightLevel_1;
       activeThresholdMax = ambLightLevel_2;
     } else if ((curAmbientLevel >= ambLightLevel_2) && (curAmbientLevel < ambLightLevel_3)) {
+      if (activeClockColor != dimColor_3) {
+        activeClockColor = dimColor_3;
+        initSync = true;
+      }
       setBrightness(dimBrightness_3);
+
       activeThresholdMin = ambLightLevel_2;
       activeThresholdMax = ambLightLevel_3;
     } else if ((curAmbientLevel > ambLightLevel_3) && (curAmbientLevel < ambLightLevel_4)) {
+      if (activeClockColor != dimColor_4) {
+        activeClockColor = dimColor_4;
+        initSync = true;
+      }
       setBrightness(dimBrightness_4);
       activeThresholdMin = ambLightLevel_3;
       activeThresholdMax = ambLightLevel_4;
     } else if (curAmbientLevel >= ambLightLevel_4) {
+      if (activeClockColor != dimColor_5) {
+        activeClockColor = dimColor_5;
+        initSync = true;
+      }
       setBrightness(dimBrightness_5);
       activeThresholdMin = ambLightLevel_3;
       activeThresholdMax = ambLightLevel_4;
@@ -3734,6 +3806,7 @@ void settingsBackPress() {
     activeThresholdMin = 0;
     activeThresholdMax = 0;
   } else {
+    activeClockColor = defaultClockColor;
     activeBrightness = sldBrightness.getSliderPosition();
     setBrightness(activeBrightness);
   } 
@@ -5227,11 +5300,12 @@ void setupWebHandlers() {
   server.on("/soundupdate", handleSoundUpdate);
   //Controller Functions
   server.on("/restart", webRestartPage);
-  server.on("/firmwareupdate", webFirmwareUpdate);
   server.on("/otaupdate", handleOTAUpdate); //OTAUpdate via Arduino IDE
   server.on("/configdump", webConfigDump);
   server.on("/reset", webResetPage);
   server.on("/api", handleAPI);
+  server.on("/firmwareupdate", webFirmwareUpdate);
+  server.on("/update", HTTP_POST, []() { handleWebUpdateEnd(); }, []() { handleWebUpdate(); });
 }
 
 //--------------------------------------
@@ -5303,6 +5377,7 @@ void handleLiveWebUpdate() {
         activeThresholdMax = 0;
         applyDimLevel();
       } else {
+        activeClockColor = defaultClockColor;
         tft.fillRect(0, 270, tft.width(), tft.height() - 270, TFT_BLACK);
         tft.drawCentreString("Auto-Dim: DISABLED", tft.width()/2, 270, 4);
         delay(1000);
@@ -5562,6 +5637,18 @@ void webDisplayPageJson() {
   doc["dim_bright_3"] = getBrightnessPct(dimBrightness_3); 
   doc["dim_bright_4"] = getBrightnessPct(dimBrightness_4); 
   doc["dim_bright_5"] = getBrightnessPct(dimBrightness_5); 
+  //Dim colors - convert to hex
+  char webColor[8];
+  tftColorToHex(dimColor_1, webColor);
+  doc["dim_color_1"] = webColor;
+  tftColorToHex(dimColor_2, webColor);
+  doc["dim_color_2"] = webColor;
+  tftColorToHex(dimColor_3, webColor);
+  doc["dim_color_3"] = webColor;
+  tftColorToHex(dimColor_4, webColor);
+  doc["dim_color_4"] = webColor;
+  tftColorToHex(dimColor_5, webColor);
+  doc["dim_color_5"] = webColor;
 
   doc["disp_test_active"] = ((displayTestFlag) ? 1 : 0);
 
@@ -5720,9 +5807,15 @@ void handleAutoDimSettings() {
     dimBrightness_3 = getBrightnessRaw(server.arg("dimbright3").toInt());
     dimBrightness_4 = getBrightnessRaw(server.arg("dimbright4").toInt());
     dimBrightness_5 = getBrightnessRaw(server.arg("dimbright5").toInt());
+    dimColor_1 = hexToTftColor(server.arg("dimcolor1").c_str());
+    dimColor_2 = hexToTftColor(server.arg("dimcolor2").c_str());
+    dimColor_3 = hexToTftColor(server.arg("dimcolor3").c_str());
+    dimColor_4 = hexToTftColor(server.arg("dimcolor4").c_str());
+    dimColor_5 = hexToTftColor(server.arg("dimcolor5").c_str());
 
     String page;
-    page.reserve(strlen(postdisplaysettings) + 300);    
+    page.reserve(strlen(postdisplaysettings) + 300);  
+    page = postdisplaysettings;  
     page.replace("*VAR_APP_NAME*", APPNAME);
     page.replace("*DEVICENAME*", deviceName);
     page.replace("*VAR_CURRENT_VER*", VERSION);
@@ -6224,6 +6317,82 @@ void webFirmwareUpdate() {
   server.sendContent(page);
   server.sendContent(html_footer);
   server.sendContent("");
+}
+
+void handleWebUpdate() {
+  size_t fsize = UPDATE_SIZE_UNKNOWN;
+  if (server.hasArg("size")) {
+    size_t parsedSize = server.arg("size").toInt();
+    if (parsedSize > 0) {
+      fsize = parsedSize;
+    }
+  }
+  HTTPUpload &upload = server.upload();
+  if (upload.status == UPLOAD_FILE_START) {
+    Update.begin(fsize, U_FLASH);
+  } else if (upload.status == UPLOAD_FILE_WRITE) {
+    Update.write(upload.buf, upload.currentSize);
+  } else if (upload.status == UPLOAD_FILE_END) {
+    Update.end(true);
+  }
+  /*
+  size_t fsize = 0;
+  if (server.hasArg("size")) {
+    fsize = server.arg("size").toInt();
+  }
+
+  HTTPUpload &upload = server.upload();
+
+  if (upload.status == UPLOAD_FILE_START) {
+    web_otaDone = 0;
+    // Allocate target partition in ESP32 flash
+    Update.begin(fsize);
+  } 
+  else if (upload.status == UPLOAD_FILE_WRITE) {
+    // Write packet chunk directly to flash
+    if (Update.write(upload.buf, upload.currentSize) == upload.currentSize) {
+      if (Update.size() > 0) {
+        web_otaDone = 100 * Update.progress() / Update.size();
+      }
+    }
+  } 
+  else if (upload.status == UPLOAD_FILE_END) {
+    // Finalize image and validate partition integrity
+    if (!Update.end(true)) {
+      web_otaDone = 0;
+    }
+  }
+  */
+}
+
+void handleWebUpdateEnd() {
+  server.sendHeader("Connection", "close");
+  if (Update.hasError()) {
+    server.send(200, "text/plain", "FAIL");
+  } else {
+    // FIX: Send plain text "OK" so the background AJAX listener can intercept it cleanly
+    server.send(200, "text/plain", "OK");
+    delay(1000); // Give the ESP32 chip a moment to flush the response bytes out before shutting down
+    ESP.restart();
+  }
+  /*
+  if (Update.hasError()) {
+    // Return HTTP 502 with the specific ESP32 OTA failure reason
+    server.send(502, "text/plain", Update.errorString());
+  } else {
+    String result = "<html><head></head><body>";
+    result += "<h2>Update Successful!</h2>";
+    result += "<p>Display controller is rebooting. Redirecting...</p>";
+    result += "</body></html>";
+
+    server.sendHeader("Refresh", "10; url=/");
+    server.sendHeader("Location", "/");
+    server.send(307, "text/html", result);
+    
+    delay(500);
+    ESP.restart();
+  }
+  */
 }
 
 /* --------------------------------
