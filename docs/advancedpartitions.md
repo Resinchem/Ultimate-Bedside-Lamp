@@ -50,7 +50,31 @@ If you are using a different IDE or a specialized flashing utility (like the Esp
 > **💡 Fun Fact**<br>By using this "Minimal SPIFFS" layout, we still have two identical `app` slots (OTA0 and OTA1). This is what allows a controller to perform a "Safe Update"—it downloads the new firmware into the empty slot and only switches over if the download is successful. It’s like wearing a belt and suspenders at the same time!
 {: .note }
 
----
+### Manually Flashing Firmware Updates
+While you should normally apply firmware updates using the native web application, if you run into issues or have another need to manually update the firmware without completely overriding your current settings, you can do so with a utlitily like [ESPConnect](https://thelastoutpostworkshop.github.io/ESPConnect/).  But you'll need to determine which app slot is active and get the offset for that slot.
+
+When you perform an OTA update, and as described above, the new firmware gets uploaded to the 'non-active' slot.  If successful, the `otadata` partion, which tracks the active app slot, switches over to use the newly updated version.  However, when manually updating via USB, the `otadata` partition isn't updated.  If the update is installed to the wrong slot, it will never actually execute and you'll remain on the previous version.  But this is easy to resolve. 
+
+Once you've connected your ESP32 controller via USB, select the 'Apps' menu from the left hand side of ESPConnect.
+
+![ESPConnect_App](images/ESPConnect_GetApp.jpg)
+
+This page indicates which slot is curernt "active".  This is the slot where you need to upload the new sketch.  Note the offset for the active slot as we'll need it for the next step.  In this case, since `app1` is active, we'll need to use offset `0x1F0000`.  If app0 had been active, then the offset would be `0x100000`.  
+
+Once you have the active app slot and offset, open up the Flash Tools from the left menu.
+
+![ESPConnect_Flash](images/ESPConnect_FlashSketch.jpg)
+
+- If applying a sketch update, assure you've selected the appropriate `_Update.bin` file.
+- Set the correct offset, depending on which App slot is active.
+- Verify the 'Erase entire flash' is **UNCHECKED** or your current configuraiton will be overwritten and the controller may not boot without a complete full install and onboarding.
+
+Once the flash completes, you can disconnect the ESP32 and install back in the project.  You can always verify whether an update was successful by checking the version number at the top of the web application.
+
+![Check_Ver](images/ESPConnect_CheckVer.jpg)
+
+> **⚠️ REMINDER: Firmware Files are NOT Interchangeable**<br>**Double-check your file!** Sending a Display update to the Primary controller (or vice versa) is a quick way turn your project into a dark brick! You will likely need to reflash a full install, onboard and configure again to recover.
+{: .warning }
 
 <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 40px; border-top: 1px solid #333; padding-top: 20px;">
   <a href="{{ '/advanceddisplay' | relative_url }}" class="btn btn-outline"><- Previous: Display Library and Fonts</a>
